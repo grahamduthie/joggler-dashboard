@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="hls.min.js"></script>
-<script src="vendor/suncalc-1.9.0.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap">
 <script>
 // Runs before render so the right profile is in place for the first paint.
@@ -3079,6 +3078,7 @@ applyProfile();
 
   // SunCalc's astronomical illumination calculation; lit side as seen from the UK.
   function renderMoonPhase() {
+    if (typeof SunCalc === 'undefined') return;
     var moon = SunCalc.getMoonIllumination(new Date());
     var phase = moon.phase;
     var names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous',
@@ -3111,6 +3111,31 @@ applyProfile();
     document.getElementById('wx-moon-name').textContent = name;
     document.getElementById('wx-moon-lit').textContent = lit + '% illuminated';
   }
+  function loadMoonCalculator() {
+    if (typeof SunCalc !== 'undefined') { renderMoonPhase(); return; }
+    var script = document.createElement('script');
+    var finished = false;
+    var timeout = setTimeout(failed, 30000);
+    function failed() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      script.remove();
+      setTimeout(loadMoonCalculator, 60000);
+    }
+    script.src = 'vendor/suncalc-1.9.0.js';
+    script.onload = function() {
+      if (finished) return;
+      if (typeof SunCalc === 'undefined') { failed(); return; }
+      finished = true;
+      clearTimeout(timeout);
+      renderMoonPhase();
+    };
+    script.onerror = failed;
+    document.head.appendChild(script);
+  }
+  document.getElementById('wx-moon-name').textContent = 'Moon unavailable';
+  loadMoonCalculator();
   renderMoonPhase();
   setInterval(renderMoonPhase, 10 * 60 * 1000);
 
